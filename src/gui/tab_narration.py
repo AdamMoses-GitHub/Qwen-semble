@@ -1029,6 +1029,7 @@ class NarrationTab(ctk.CTkFrame):
             # Get generation parameters from config
             gen_params = self.config.get("generation_params", {})
             logger.debug(f"Using generation params: {gen_params}")
+            _base_seed = gen_params.get("seed")
             
             task_start = time.time()
             seg_elapsed_times = []
@@ -1066,7 +1067,13 @@ class NarrationTab(ctk.CTkFrame):
                     f"Segment {i+1} / {total}  \u2022  {eta_str}  \u2022  Elapsed: {_fmt_duration(elapsed_total)}"
                 )
                 logger.debug(f"Generating segment {i+1}/{total} - voice: {segment.voice}, text: '{segment.text[:50]}...'")
-                
+
+                # Per-segment seed: offset base seed by segment index so each segment
+                # is individually reproducible but prosodically varied from its neighbours.
+                _seg_params = dict(gen_params)
+                if _base_seed is not None:
+                    _seg_params["seed"] = _base_seed + i
+
                 seg_start = time.time()
                 
                 text = segment.text
@@ -1093,7 +1100,7 @@ class NarrationTab(ctk.CTkFrame):
                                 language=voice_data.get("language", "Auto"),
                                 voice_clone_prompt=voice_prompt,
                                 instruct=segment.instruct,
-                                **gen_params
+                                **_seg_params
                             )
                             logger.debug(f"Cloned voice generation successful")
                             
@@ -1122,7 +1129,7 @@ class NarrationTab(ctk.CTkFrame):
                                 text=text,
                                 language=voice_data.get("language", "Auto"),
                                 instruct=_combined,
-                                **gen_params
+                                **_seg_params
                             )
                             logger.debug(f"Designed voice generation successful")
                             

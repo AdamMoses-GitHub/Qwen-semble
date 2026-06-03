@@ -306,6 +306,18 @@ class TTSEngine:
             logger.error(f"Failed to load Base model: {e}")
             raise ModelLoadError(f"Failed to load Base model: {e}")
     
+    def _apply_seed(self, generation_kwargs: dict) -> None:
+        """Pop 'seed' from generation_kwargs and seed PyTorch if a value is set."""
+        seed = generation_kwargs.pop("seed", None)
+        if seed is not None:
+            try:
+                torch.manual_seed(int(seed))
+                if torch.cuda.is_available():
+                    torch.cuda.manual_seed_all(int(seed))
+                logger.debug(f"Applied generation seed: {seed}")
+            except Exception as e:
+                logger.warning(f"Could not apply seed {seed}: {e}")
+
     def generate_custom_voice(
         self,
         text: Union[str, List[str]],
@@ -340,7 +352,9 @@ class TTSEngine:
             # Add default parameters
             if 'max_new_tokens' not in generation_kwargs:
                 generation_kwargs['max_new_tokens'] = 2048
-            
+
+            self._apply_seed(generation_kwargs)
+
             logger.info("Starting model inference...")
             import time
             start_time = time.time()
@@ -431,7 +445,9 @@ class TTSEngine:
             # Add default parameters
             if 'max_new_tokens' not in generation_kwargs:
                 generation_kwargs['max_new_tokens'] = 2048
-            
+
+            self._apply_seed(generation_kwargs)
+
             logger.info("Starting model inference...")
             import time
             start_time = time.time()
@@ -507,7 +523,9 @@ class TTSEngine:
                 generation_kwargs['temperature'] = 0.7
             if 'do_sample' not in generation_kwargs:
                 generation_kwargs['do_sample'] = True
-            
+
+            self._apply_seed(generation_kwargs)
+
             logger.debug(f"Final generation kwargs: {generation_kwargs}")
             logger.info("Starting model inference (this may take 10-60 seconds)...")
             

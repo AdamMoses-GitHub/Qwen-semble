@@ -1,6 +1,7 @@
 """Speaker assignment panel for annotated narration mode."""
 
 import customtkinter as ctk
+from tkinter import messagebox
 from typing import Dict, Callable, List, Optional
 from utils.error_handler import logger
 from utils.theme import get_theme_colors
@@ -87,13 +88,26 @@ class SpeakerAssignmentPanel(ctk.CTkFrame):
             text_color="gray",
             font=("Arial", 11)
         )
-        info.grid(row=1, column=0, pady=(0, 10), sticky="w", padx=10)
-        
+        info.grid(row=1, column=0, pady=(0, 6), sticky="w", padx=10)
+
+        # Toolbar: auto-match button
+        toolbar = ctk.CTkFrame(self, fg_color="transparent")
+        toolbar.grid(row=2, column=0, sticky="ew", padx=10, pady=(0, 6))
+
+        auto_match_btn = ctk.CTkButton(
+            toolbar,
+            text="🔍 Auto-match Names",
+            width=160,
+            height=28,
+            command=self._auto_match_names
+        )
+        auto_match_btn.pack(side="left")
+
         # Scrollable frame for speaker rows (no headers)
         self.rows_frame = ctk.CTkScrollableFrame(self, height=300)
-        self.rows_frame.grid(row=2, column=0, sticky="nsew", padx=10, pady=5)
+        self.rows_frame.grid(row=3, column=0, sticky="nsew", padx=10, pady=5)
         self.rows_frame.columnconfigure(0, weight=1)
-        self.rowconfigure(2, weight=1)
+        self.rowconfigure(3, weight=1)
         
         # Create rows for each speaker
         self.speaker_rows = {}
@@ -109,7 +123,7 @@ class SpeakerAssignmentPanel(ctk.CTkFrame):
             text_color=colors["warning_text"],
             font=("Arial", 11)
         )
-        self.validation_label.grid(row=3, column=0, pady=(5, 10), padx=10)
+        self.validation_label.grid(row=4, column=0, pady=(5, 10), padx=10)
         
         self._update_validation_status()
     
@@ -180,6 +194,51 @@ class SpeakerAssignmentPanel(ctk.CTkFrame):
             'browse_button': browse_button
         }
     
+    def _auto_match_names(self) -> None:
+        """Auto-assign voices whose name matches a speaker name (case-insensitive).
+        Only operates on speakers that have not yet been assigned.
+        Warns if multiple voices share the same case-folded name.
+        """
+        all_voices = self.voice_library.get_all_voices()
+
+        # Build case-insensitive name -> [voice_data, ...] map
+        name_map: Dict[str, list] = {}
+        for vd in all_voices:
+            key = vd["name"].strip().lower()
+            name_map.setdefault(key, []).append(vd)
+
+        matched: List[str] = []
+        ambiguous: List[tuple] = []  # (speaker, [candidate_names])
+        unmatched: List[str] = []
+
+        for speaker in self.speakers:
+            if speaker in self.speaker_assignments:
+                continue  # already assigned — leave it alone
+            candidates = name_map.get(speaker.strip().lower(), [])
+            if len(candidates) == 1:
+                self.set_assignment(speaker, candidates[0])
+                matched.append(speaker)
+            elif len(candidates) > 1:
+                ambiguous.append((speaker, [c["name"] for c in candidates]))
+            else:
+                unmatched.append(speaker)
+
+        # Report ambiguous cases as a warning
+        if ambiguous:
+            lines = ["The following speakers matched more than one voice.\nPlease assign them manually:\n"]
+            for speaker, names in ambiguous:
+                lines.append(f"  \u2022 '{speaker}' matches: {', '.join(names)}")
+            messagebox.showwarning("Auto-match: Ambiguous", "\n".join(lines), parent=self)
+
+        # Report summary
+        if not matched and not ambiguous:
+            messagebox.showinfo("Auto-match", "No unassigned speakers matched any voice name.", parent=self)
+        elif matched:
+            parts = [f"Matched {len(matched)} speaker(s): {', '.join(matched)}"]
+            if unmatched:
+                parts.append(f"No match found for: {', '.join(unmatched)}")
+            messagebox.showinfo("Auto-match Complete", "\n".join(parts), parent=self)
+
     def _browse_voice_for_speaker(self, speaker: str) -> None:
         """Open voice browser for a specific speaker."""
         logger.debug(f"Opening voice browser for speaker: {speaker}")

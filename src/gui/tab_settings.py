@@ -876,7 +876,30 @@ class SettingsTab(ctk.CTkFrame):
             anchor="w"
         )
         rep_pen_info.pack(side="left", padx=10, fill="x", expand=True)
-    
+
+        # Seed (for reproducible / consistent output)
+        seed_frame = ctk.CTkFrame(section)
+        seed_frame.pack(fill="x", padx=10, pady=5)
+
+        seed_label = ctk.CTkLabel(seed_frame, text="Generation Seed:", width=150, anchor="w")
+        seed_label.pack(side="left", padx=5)
+
+        self.seed_entry = ctk.CTkEntry(seed_frame, width=120, placeholder_text="blank = random")
+        current_seed = self.config.get("generation_params.seed", None)
+        if current_seed is not None:
+            self.seed_entry.insert(0, str(current_seed))
+        self.seed_entry.pack(side="left", padx=5)
+
+        colors = get_theme_colors()
+        seed_info = ctk.CTkLabel(
+            seed_frame,
+            text="Fix a number (e.g. 42) to make narration reproducible and reduce voice-drift across segments. Leave blank for random.",
+            font=("Arial", 9),
+            text_color=colors["text_secondary"],
+            anchor="w"
+        )
+        seed_info.pack(side="left", padx=10, fill="x", expand=True)
+
     def _create_actions_section(self, parent) -> None:
         """Create action buttons section."""
         section = ctk.CTkFrame(parent)
@@ -1010,7 +1033,18 @@ class SettingsTab(ctk.CTkFrame):
             self.config.set("generation_params.top_p", top_p, save=False)
             self.config.set("generation_params.do_sample", self.do_sample_var.get(), save=False)
             self.config.set("generation_params.repetition_penalty", rep_penalty, save=False)
-            
+
+            # Seed — blank means None (random)
+            seed_text = self.seed_entry.get().strip()
+            if seed_text:
+                try:
+                    seed_val = int(seed_text)
+                except ValueError:
+                    raise ValueError("Generation seed must be a whole number (e.g. 42) or left blank.")
+            else:
+                seed_val = None
+            self.config.set("generation_params.seed", seed_val, save=False)
+
             self.config.save()
             
             messagebox.showinfo("Success", "Settings saved!\n\nReload models for changes to take effect.")
