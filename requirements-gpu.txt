@@ -15,7 +15,7 @@ customtkinter>=5.2.0
 pillow>=10.0.0
 
 # TTS Engine
-qwen-tts>=1.0.0
+qwen-tts>=0.1.0
 transformers>=4.30.0
 accelerate>=0.20.0
 
